@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mix1000196-create.github.io/soomgyeoldam-otium/sitemap.xml

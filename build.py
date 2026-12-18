@@ -10,6 +10,8 @@ POSTS_DIR, IMG_DIR, OUT = ROOT.parent / "글", ROOT.parent / "이미지", ROOT /
 SITE = "숨결담 오티움"
 INTRO = "숨결을 담고, 향기를 담고, 소리를 담은 숨결담.<br>지친 몸과 마음을 아로마와 쉼으로 돌보는 이야기를 하루 한 편씩 나눠요."
 NAVER_HOME = "https://blog.naver.com/mix10001"
+BASE = "https://mix1000196-create.github.io/soomgyeoldam-otium/"
+VERIFY = (ROOT / "naver-verification.txt").read_text(encoding="utf-8").strip() if (ROOT / "naver-verification.txt").exists() else ""
 
 
 def inline(s):
@@ -109,7 +111,7 @@ def page(title, body, desc, depth=0, canonical=None):
 <meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(desc)}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{up}style.css"><link rel="icon" href="{up}favicon.svg">
+{f'<meta name="naver-site-verification" content="{VERIFY}">' if VERIFY and not depth else ""}<link rel="stylesheet" href="{up}style.css"><link rel="icon" href="{up}favicon.svg">
 </head><body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="top"><div class="wrap"><a class="brand" href="{up}index.html">숨결담 <span>오티움</span></a>
@@ -168,6 +170,11 @@ def build():
 <h2 class="sec">지난 글</h2><div class="grid">{grid}</div></section>"""
     (OUT / "index.html").write_text(page(f"{SITE} | 아로마와 쉼의 기록", body, "숨결담 오티움: 아로마·절기·책·몸 이야기를 하루 한 편씩 나누는 블로그"), encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
+    from urllib.parse import quote
+    urls = [(BASE, posts[0]["date"] if posts else "")] + [(BASE + "posts/" + quote(p["slug"]) + ".html", p["date"]) for p in posts]
+    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"<url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     print(f"완료: 글 {len(posts)}편 → {OUT}")
     return posts
 
