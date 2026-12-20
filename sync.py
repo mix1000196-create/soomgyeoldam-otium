@@ -1,6 +1,6 @@
 """네이버 블로그에 새로 발행된 글을 홈페이지에 자동 반영한다.
 RSS에서 새 글을 찾아 원고(../글)와 제목으로 맞추고 → published.txt에 추가 → build.py → git push.
-실행: python sync.py   (자체 점검: python sync.py --test)
+실행: python sync.py   (예약 작업: pythonw sync.py --log, 자체 점검: python sync.py --test)
 """
 import re, subprocess, sys, urllib.request, xml.etree.ElementTree as ET
 from pathlib import Path
@@ -70,4 +70,8 @@ def test():
 
 
 if __name__ == "__main__":
+    if "--log" in sys.argv:  # 예약 작업용: 창 없이(pythonw) 실행하고 출력은 sync.log에 남김
+        import datetime
+        sys.stdout = sys.stderr = open(build.ROOT / "sync.log", "a", encoding="utf-8", buffering=1)
+        print(f"[{datetime.datetime.now():%Y-%m-%d %H:%M}]")
     test() if "--test" in sys.argv else main()
