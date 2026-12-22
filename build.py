@@ -156,7 +156,7 @@ def build():
 <ul class="tags">{tags}</ul>
 <p class="origin"><a class="btn" href="{html.escape(p["url"])}" target="_blank" rel="noopener">네이버 블로그에서 읽고 댓글 남기기</a></p>
 {nav}</article>"""
-        (OUT / "posts" / f"{p['slug']}.html").write_text(page(f"{p['title']} | {SITE}", body, p["desc"], 1, p["url"]), encoding="utf-8")
+        (OUT / "posts" / f"{p['slug']}.html").write_text(page(f"{p['title']} | {SITE}", body, p["desc"], 1, p["url"] if p["url"] != NAVER_HOME else None), encoding="utf-8")
 
     def card(p, cls="card"):
         img = f'<div class="ph"><img src="{p["thumb"]}" alt="" loading="lazy"></div>' if p["thumb"] else '<div class="ph empty"></div>'
