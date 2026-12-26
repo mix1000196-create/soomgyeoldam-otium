@@ -3,6 +3,7 @@
 """
 import html, re, sys
 from pathlib import Path
+from urllib.parse import quote
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
@@ -156,7 +157,7 @@ def build():
 <ul class="tags">{tags}</ul>
 <p class="origin"><a class="btn" href="{html.escape(p["url"])}" target="_blank" rel="noopener">네이버 블로그에서 읽고 댓글 남기기</a></p>
 {nav}</article>"""
-        (OUT / "posts" / f"{p['slug']}.html").write_text(page(f"{p['title']} | {SITE}", body, p["desc"], 1, p["url"] if p["url"] != NAVER_HOME else None), encoding="utf-8")
+        (OUT / "posts" / f"{p['slug']}.html").write_text(page(f"{p['title']} | {SITE}", body, p["desc"], 1, BASE + "posts/" + quote(p["slug"]) + ".html"), encoding="utf-8")
 
     def card(p, cls="card"):
         img = f'<div class="ph"><img src="{p["thumb"]}" alt="" loading="lazy"></div>' if p["thumb"] else '<div class="ph empty"></div>'
@@ -170,7 +171,6 @@ def build():
 <h2 class="sec">지난 글</h2><div class="grid">{grid}</div></section>"""
     (OUT / "index.html").write_text(page(f"{SITE} | 아로마와 쉼의 기록", body, "숨결담 오티움: 아로마·절기·책·몸 이야기를 하루 한 편씩 나누는 블로그"), encoding="utf-8")
     (OUT / ".nojekyll").write_text("")
-    from urllib.parse import quote
     urls = [(BASE, posts[0]["date"] if posts else "")] + [(BASE + "posts/" + quote(p["slug"]) + ".html", p["date"]) for p in posts]
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"<url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8")
