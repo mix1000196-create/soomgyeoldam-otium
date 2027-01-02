@@ -24,6 +24,8 @@ def manuscripts():
         if not any(s in p.stem for s in SKIP):
             title = p.read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
             out.setdefault(key(title), p.name)
+    for name, p in build.load_cache().items():  # 원고를 지운 글도 네이버 주소를 반영할 수 있게
+        out.setdefault(key(p["title"]), name)
     return out
 
 
@@ -51,7 +53,7 @@ def git(*args):
 def publish(text, msg):
     PUB.write_text(text, encoding="utf-8")
     build.build()
-    git("add", "-A", "published.txt", "docs")
+    git("add", "-A", "published.txt", "posts.json", "docs")
     git("commit", "-m", msg)
     git("push")
 

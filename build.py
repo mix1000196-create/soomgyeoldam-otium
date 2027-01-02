@@ -1,7 +1,7 @@
 """숨결담 오티움 홈페이지 만들기: published.txt에 있는 원고(../글)를 docs/ 정적 사이트로 바꾼다.
 실행: python build.py   (자체 점검: python build.py --test)
 """
-import html, re, sys
+import html, json, re, sys
 from pathlib import Path
 from urllib.parse import quote
 from PIL import Image
@@ -122,8 +122,14 @@ def page(title, body, desc, depth=0, canonical=None):
 </body></html>"""
 
 
+def load_cache():
+    """원고를 지운 뒤에도 지난 글을 지키려고 build()가 남겨 둔 {원고 파일명: 글}."""
+    f = ROOT / "posts.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
 def build():
-    entries = []
+    entries, cache = [], load_cache()
     for line in (ROOT / "published.txt").read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
             name, _, url = (x.strip() for x in line.partition("|"))
@@ -131,11 +137,14 @@ def build():
     posts = []
     for name, url in entries:
         path = POSTS_DIR / name
-        if not path.exists():
-            print("원고 없음, 건너뜀:", name); continue
         date, slug = name[:10], name[11:-3]
-        title, category, body, tags = parse(path)
         images = find_images(date, slug)
+        old = cache.get(name)
+        if old and (not path.exists() or (old["thumb"] and not images)):  # 원고나 이미지를 지운 글은 보관본 그대로
+            posts.append({**old, "url": url}); continue
+        if not path.exists():
+            sys.exit(f"원고도 보관본도 없어 멈춤(글 목록에서 빠지는 것 방지): {name}")
+        title, category, body, tags = parse(path)
         content, used = render(body, images, slug)
         for n, src in used:
             save_image(src, OUT / "images" / slug / f"{n:02d}.jpg")
@@ -143,6 +152,8 @@ def build():
         text = re.sub(r"<[^>]+>", "", content)
         posts.append(dict(date=date, slug=slug, title=title, category=category, tags=tags, url=url,
                           content=content, thumb=thumb, desc=re.sub(r"\s+", " ", text)[:120]))
+    cache.update({f'{p["date"]}_{p["slug"]}.md': p for p in posts})
+    (ROOT / "posts.json").write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
     posts.sort(key=lambda p: p["date"], reverse=True)
     (OUT / "posts").mkdir(parents=True, exist_ok=True)
     for i, p in enumerate(posts):
@@ -180,18 +191,34 @@ def build():
 
 
 def test():
-    t, c, b, tags = parse(POSTS_DIR / "2026-12-18_동지-절기.md")
-    assert t.startswith("2026 동지") and c.startswith("나의 일상생활과정보"), (t, c)
-    assert b[0].startswith("[이미지 1") and tags[-1] == "숨결담오티움" and len(tags) == 10, (b[:2], tags)
-    html_, used = render(b, find_images("2026-12-18", "동지-절기"), "동지-절기")
-    assert [n for n, _ in used] == [1, 4, 3, 2, 5], used
-    _, _, b2, _ = parse(POSTS_DIR / "2026-12-10_트렌드-코리아-2027.md")
-    h2, u2 = render(b2, find_images("2026-12-10", "트렌드-코리아-2027"), "x")
-    assert [s.name for _, s in u2][0] == "05_독서노트.png" and len(u2) == 5 and "[스티커]" not in h2, u2
-    assert len(find_images("2026-11-29", "유칼립투스-오일-효능")) >= 5
-    assert "<h2>2026 동지 날짜 | 12월 22일, 밤이 가장 긴 날</h2>" in html_
-    assert '<a href="https://blog.naver.com/mix10001/224500871125"' in html_ and "올리기 전" not in html_
-    assert find_images("2026-12-11", "승모근-뭉침-스트레칭") == {}
+    """임시 폴더에서 글 하나를 만들고, 원고·이미지를 지운 뒤에도 결과가 같은지 본다."""
+    import shutil, tempfile
+    global ROOT, POSTS_DIR, IMG_DIR, OUT
+    keep = ROOT, POSTS_DIR, IMG_DIR, OUT
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        ROOT, POSTS_DIR, IMG_DIR, OUT = d, d / "글", d / "이미지", d / "docs"
+        POSTS_DIR.mkdir(); (IMG_DIR / "2026-01-02_시험").mkdir(parents=True)
+        Image.new("RGB", (30, 20)).save(IMG_DIR / "2026-01-02_시험" / "01_대표.png")
+        name = "2026-01-02_시험-글.md"
+        (POSTS_DIR / name).write_text("# 시험 글｜부제\n\n카테고리: 일상\n\n---\n\n[이미지 1 · 01_대표.png / AI 활용 표시]\n\n**소제목**\n\n본문\n\n"
+            "👉 지난 글\n\nhttps://blog.naver.com/x/1\n\n[스티커]\n\n#가#나\n\n---\n\n## 올리기 전 체크\n", encoding="utf-8")
+        (ROOT / "published.txt").write_text(f"{name} | https://blog.naver.com/x/2\n", encoding="utf-8")
+        build()
+        files = lambda: {f: f.read_bytes() for f in OUT.rglob("*") if f.is_file()}
+        first, h = files(), (OUT / "posts" / "시험-글.html").read_text(encoding="utf-8")
+        assert "<h2>소제목</h2>" in h and "images/시험-글/01.jpg" in h and 'href="https://blog.naver.com/x/1"' in h and "<li>#나</li>" in h
+        assert "[스티커]" not in h and "올리기 전" not in h
+        shutil.rmtree(IMG_DIR); build(); assert files() == first
+        shutil.rmtree(POSTS_DIR); build(); assert files() == first
+        (ROOT / "posts.json").unlink()
+        try:
+            build()
+        except SystemExit:
+            assert files() == first
+        else:
+            raise AssertionError("보관본이 없으면 멈춰야 한다")
+    ROOT, POSTS_DIR, IMG_DIR, OUT = keep
     print("test ok")
 
 
